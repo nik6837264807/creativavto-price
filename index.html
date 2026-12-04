@@ -2,60 +2,154 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Прайс CreativAvto</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c0e">
+  <title>Автосервис CreativAvto — Прайс</title>
   <style>
-    body { font-family: -apple-system, sans-serif; background: #0b0c0e; color: #fff; margin: 0; padding: 20px; }
-    .container { max-width: 600px; margin: 0 auto; }
-    label { display: block; margin-bottom: 5px; color: #8a8f99; font-size: 14px; }
-    select, input { width: 100%; padding: 12px; margin-bottom: 15px; background: #1a1c20; border: 1px solid #333; color: white; border-radius: 8px; font-size: 16px; outline: none; }
-    select:focus, input:focus { border-color: #7fb3ff; }
-    .work-item { background: #1a1c20; padding: 15px; margin-bottom: 8px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #333; }
-    .work-name { font-size: 15px; font-weight: 500; padding-right: 10px; }
-    .price { color: #7fb3ff; font-weight: bold; white-space: nowrap; }
-    .warning { background: rgba(255,100,100,0.1); border: 1px solid #f87171; color: #f87171; padding: 12px; border-radius: 8px; margin-bottom: 15px; font-size: 14px; }
-    .loading { text-align: center; padding: 50px; color: #888; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .back-btn { background: #1a1c20; color: #7fb3ff; border: 1px solid #333; padding: 8px 12px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600; }
+    :root {
+      --bg-0: #0b0c0e;
+      --bg-1: #121316;
+      --glass: rgba(28, 30, 35, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --text: #f2f3f5;
+      --text-soft: #c7cad1;
+      --muted: #8a8f99;
+      --accent: #7fb3ff;
+      --accent-soft: rgba(127, 179, 255, 0.15);
+      --green: #4ade80;
+      --red: #f87171;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    
+    body {
+      margin: 0;
+      background: var(--bg-0);
+      background-image: radial-gradient(1200px 600px at 50% -10%, rgba(127,179,255,0.08), transparent 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: calc(14px + env(safe-area-inset-top)) 18px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(11,12,14,0.85);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      backdrop-filter: blur(24px) saturate(160%);
+      border-bottom: 1px solid var(--glass-border);
+    }
+    
+    .header-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; background: linear-gradient(180deg, #fff, #a8aeb8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .back-btn { background: var(--glass); color: var(--accent); border: 1px solid var(--glass-border); padding: 8px 14px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 700; }
+
+    .container { padding: 20px 16px; max-width: 600px; margin: 0 auto; }
+
+    .card { background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--glass-border); border-radius: 20px; padding: 20px; margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+
+    .contact-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.03); padding: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.05); transition: background 0.2s; }
+    .contact-row:active { background: rgba(255,255,255,0.08); }
+    .contact-icon { font-size: 20px; }
+    .contact-text { font-size: 15px; font-weight: 600; }
+    .contact-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    select {
+      width: 100%;
+      padding: 16px;
+      margin-bottom: 16px;
+      background: #1a1c20;
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%237fb3ff%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+      background-repeat: no-repeat;
+      background-position: right 16px top 50%;
+      background-size: 12px auto;
+    }
+    select:focus { border-color: var(--accent); }
+
+    .warning { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red); padding: 14px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; line-height: 1.4; }
+
+    .work-item { background: var(--glass); padding: 16px; margin-bottom: 10px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--glass-border); animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .work-name { font-size: 15px; font-weight: 500; padding-right: 12px; color: var(--text-soft); line-height: 1.4; }
+    .price { color: var(--accent); font-size: 16px; font-weight: 800; white-space: nowrap; }
+    
+    .loading { text-align: center; padding: 40px; color: var(--muted); font-size: 15px; }
+    footer { text-align: center; padding: 20px; font-size: 12px; color: var(--muted); margin-top: 20px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h2 style="margin:0;">Прайс по ремонту</h2>
-      <a href="./" class="back-btn">← В приложение</a>
-    </div>
-    
-    <label>Марка автомобиля</label>
-    <select id="brand-select"><option value="">Загрузка...</option></select>
 
-    <label>Модель и год выпуска</label>
-    <select id="model-select" disabled><option value="">Сначала выберите марку</option></select>
+  <header>
+    <div class="header-title">Автосервис CreativAvto</div>
+    <a href="./" class="back-btn">← Назад</a>
+  </header>
+
+  <div class="container">
+    
+    <!-- Блок с контактами -->
+    <div class="card" style="padding: 12px;">
+      <a href="tel:89997704470" class="contact-row">
+        <span class="contact-icon">📞</span>
+        <div>
+          <div class="contact-text">+7 (999) 770-44-70</div>
+          <div class="contact-sub">Запись и консультация</div>
+        </div>
+      </a>
+      <a href="https://yandex.ru/maps/?text=Тамбов, ул. Бабарыкина, 34А" target="_blank" class="contact-row" style="margin-bottom: 0;">
+        <span class="contact-icon">📍</span>
+        <div>
+          <div class="contact-text">г. Тамбов, ул. Бабарыкина, 34А</div>
+          <div class="contact-sub">Открыть на карте</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- Фильтры -->
+    <div class="card">
+      <label>Марка автомобиля</label>
+      <select id="brand-select"><option value="">Загрузка...</option></select>
+
+      <label>Модель и год выпуска</label>
+      <select id="model-select" disabled><option value="">Сначала выберите марку</option></select>
+    </div>
 
     <div id="year-warning"></div>
     <div id="works-list"></div>
+    
+    <footer>
+      © Автосервис CreativAvto. Плательщик НПД.<br>Все цены указаны в рублях.
+    </footer>
   </div>
 
   <script>
     let database = {};
-    let targetYear = null; // Год из ссылки (если приложение передало)
+    let targetYear = null;
     
-    // ==== ЧТЕНИЕ CSV ====
     async function loadCSV() {
       try {
-        // ВАЖНО: Имя файла должно точно совпадать
         const response = await fetch('прайс с ценами на ремонт 1.csv');
         if (!response.ok) throw new Error("Файл не найден");
         
         const text = await response.text();
         const lines = text.split(/\r?\n/);
         
-        // Пропускаем заголовок (первую строку)
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim();
           if (!line) continue;
 
-          // Разделяем по точке с запятой
           const parts = line.split(';');
           if (parts.length < 5) continue;
 
@@ -66,7 +160,6 @@
 
           if (!marka || !modelRaw || !work || !price) continue;
 
-          // Ищем года в названии модели: (1996-2003) или (2010>)
           let yearFrom = 0, yearTo = 0;
           const yearMatch = modelRaw.match(/(\d{4})\s*[-]\s*(\d{4})/); 
           if (yearMatch) {
@@ -83,11 +176,9 @@
              }
           }
 
-          // Очищаем имя модели от технических скобок, чтобы получить "A3" или "Rio"
           let modelBaseName = modelRaw.replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').trim();
           if (!modelBaseName) modelBaseName = modelRaw;
 
-          // Создаем красивое имя с годами: "A3 (1996-2003)"
           const displayName = `${modelBaseName} (${yearFrom}-${yearTo})`;
 
           if (!database[marka]) database[marka] = {};
@@ -101,12 +192,11 @@
         renderBrands();
         applyUrlParams();
       } catch (e) {
-        document.getElementById('works-list').innerHTML = `<div class="loading">❌ Ошибка: Не удалось прочитать CSV-файл. Убедитесь, что он лежит в той же папке.</div>`;
+        document.getElementById('works-list').innerHTML = `<div class="loading">❌ Ошибка: Не удалось прочитать базу цен. Проверьте соединение или наличие файла.</div>`;
         console.error(e);
       }
     }
 
-    // ==== ОТРИСОВКА ИНТЕРФЕЙСА ====
     const brandSelect = document.getElementById('brand-select');
     const modelSelect = document.getElementById('model-select');
     const worksList = document.getElementById('works-list');
@@ -143,17 +233,17 @@
       
       yearWarning.innerHTML = '';
       if (targetYear && (targetYear < from || targetYear > to)) {
-        yearWarning.innerHTML = `<div class="warning">⚠️ Ваш автомобиль (${targetYear} г.) может иметь отличия. Этот прайс для ${data.years} гг.</div>`;
+        yearWarning.innerHTML = `<div class="warning">⚠️ Внимание! Ваш автомобиль (${targetYear} г.в.) может иметь конструктивные отличия. Этот прайс-лист актуален для моделей ${data.years} годов выпуска.</div>`;
       }
 
       let html = '';
-      data.works.forEach(w => {
-        html += `<div class="work-item"><span class="work-name">${w.name}</span><span class="price">${w.price} ₽</span></div>`;
+      data.works.forEach((w, index) => {
+        // Добавляем небольшую задержку для анимации появления
+        html += `<div class="work-item" style="animation-delay: ${Math.min(index * 0.02, 0.3)}s"><span class="work-name">${w.name}</span><span class="price">${w.price} ₽</span></div>`;
       });
       worksList.innerHTML = html || '<div class="loading">Работ не найдено</div>';
     }
 
-    // ==== АВТОМАТИЧЕСКИЙ ВЫБОР ИЗ ССЫЛКИ ====
     function applyUrlParams() {
       const params = new URLSearchParams(window.location.search);
       const pBrand = params.get('brand');
@@ -172,11 +262,10 @@
 
           if (pModel) {
             const models = Object.keys(database[foundBrand]);
-            const searchPart = pModel.split(' ')[0].toLowerCase(); // Берем первое слово (напр. "Rio")
+            const searchPart = pModel.split(' ')[0].toLowerCase(); 
             
             let foundModel = null;
             
-            // 1. Пытаемся найти точное совпадение с учетом года (например "Rio (2005-2010)")
             if (targetYear) {
               foundModel = models.find(m => {
                 if (!m.toLowerCase().includes(searchPart)) return false;
@@ -190,7 +279,6 @@
               });
             }
 
-            // 2. Если по году не нашли, берем первую попавшуюся с таким названием
             if (!foundModel) {
               foundModel = models.find(m => m.toLowerCase().includes(searchPart));
             }
@@ -204,7 +292,6 @@
       }
     }
 
-    // Запускаем загрузку
     loadCSV();
   </script>
 </body>
