@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Прайс CreativAvto</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; background: #0b0c0e; color: #fff; margin: 0; padding: 20px; }
+    .container { max-width: 600px; margin: 0 auto; }
+    select, input { width: 100%; padding: 12px; margin-bottom: 10px; background: #1a1c20; border: 1px solid #333; color: white; border-radius: 8px; font-size: 16px; }
+    .work-item { background: #1a1c20; padding: 15px; margin-bottom: 8px; border-radius: 8px; display: flex; justify-content: space-between; border: 1px solid #333; }
+    .price { color: #7fb3ff; font-weight: bold; white-space: nowrap; margin-left: 10px; }
+    .warning { background: rgba(255,100,100,0.2); border: 1px solid #f87171; color: #f87171; padding: 10px; border-radius: 8px; margin-bottom: 15px; }
+    .loading { text-align: center; padding: 50px; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Прайс по ремонту</h2>
+    
+    <label>Марка</label>
+    <select id="brand-select"><option value="">Загрузка...</option></select>
+
+    <label>Модель</label>
+    <select id="model-select" disabled><option value="">Сначала марка</option></select>
+
+    <div id="year-warning"></div>
+
+    <div id="works-list"></div>
+  </div>
+
+  <script>
+    let database = {};
+    
+    // ==== ЧТЕНИЕ CSV ====
+    async function loadCSV() {
+      try {
+        // ВАЖНО: Имя файла должно точно совпадать (с пробелами и цифрой 1)
+        const response = await fetch('прайс с ценами на ремонт 1.csv');
+        const text = await response.text();
+        
+        const lines = text.split(/\r?\n/);
+        
+        // Пропускаем заголовок (первую строку)
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+
+          // Разделяем по точке с запятой (учитываем, что в тексте могут быть кавычки)
+          const parts = line.split(';');
+          if (parts.length < 5) continue;
+
+          const marka = parts[0].replace(/"/g, '').trim();
+          const modelRaw = parts[1].replace(/"/g, '').trim();
+          const work = parts[3].replace(/"/g, '').trim();
+          const price = parts[4].trim();
+
+          if (!marka || !modelRaw || !work || !price) continue;
+
+          // Извлекаем года: A3 (8L1) (1996-2003) -> 1996-2003
+          let yearFrom = 2000, yearTo = 2016; // дефолт, если не найдем
+          const yearMatch = modelRaw.match(/(\d{4})[-]?(\d{4})?/);
+          if (yearMatch) {
+            yearFrom = parseInt(yearMatch[1]);
+            yearTo = yearMatch[2] ? parseInt(yearMatch[2]) : new Date().getFullYear();
+          }
+
+          const modelName = modelRaw.replace(/\(.*?\)/g, '').trim(); // очищаем модель от скобок
+
+          if (!database[marka]) database[marka] = {};
+          if (!database[marka][modelName]) {
+            database[marka][modelName] = { years: `${yearFrom}-${yearTo}`, works: [] };
+          }
+
+          database[marka][modelName].works.push({ name: work, price: price });
+        }
+
+        renderBrands();
+        applyUrlParams(); // если в ссылке были параметры
+      } catch (e) {
+        document.getElementById('works-list').innerHTML = `<div class="loading">❌ Ошибка: Не удалось прочитать CSV-файл. Убедитесь, что он лежит в той же папке и называется «прайс с ценами на ремонт 1.csv».</div>`;
+        console.error(e);
+      }
+    }
+
+    // ==== ОТРИСОВКА ИНТЕРФЕЙСА ====
+    const brandSelect = document.getElementById('brand-select');
+    const modelSelect = document.getElementById('model-select');
+    const worksList = document.getElementById('works-list');
+    const yearWarning = document.getElementById('year-warning');
+
+    function renderBrands() {
+      const brands = Object.keys(database).sort();
+      brandSelect.innerHTML = '<option value="">Выберите марку...</option>';
+      brands.forEach(b => brandSelect.innerHTML += `<option value="${b}">${b}</option>`);
+      
+      brandSelect.addEventListener('change', () => {
+        const brand = brandSelect.value;
+        modelSelect.innerHTML = '<option value="">Выберите модель...</option>';
+        modelSelect.disabled = !brand;
+        worksList.innerHTML = '';
+        yearWarning.innerHTML = '';
+        
+        if (brand) {
+          const models = Object.keys(database[brand]).sort();
+          models.forEach(m => modelSelect.innerHTML += `<option value="${m}">${m}</option>`);
+        }
+      });
+
+      modelSelect.addEventListener('change', renderWorks);
+    }
+
+    // Год из ссылки (если приложение передало)
+    let targetYear = null;
+
+    function renderWorks() {
+      const brand = brandSelect.value;
+      const model = modelSelect.value;
+      if (!brand || !model) return;
+
+      const data = database[brand][model];
+      const [from, to] = data.years.split('-').map(Number);
+      
+      yearWarning.innerHTML = '';
+      if (targetYear && (targetYear < from || targetYear > to)) {
+        yearWarning.innerHTML = `<div class="warning">⚠️ Ваш автомобиль (${targetYear} г.) может иметь отличия. Этот прайс для ${data.years} гг.</div>`;
+      }
+
+      let html = '';
+      data.works.forEach(w => {
+        html += `<div class="work-item"><span>${w.name}</span><span class="price">${w.price} ₽</span></div>`;
+      });
+      worksList.innerHTML = html || '<div class="loading">Работ не найдено</div>';
+    }
+
+    // ==== ПАРАМЕТРЫ ИЗ ССЫЛКИ ====
+    function applyUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const pBrand = params.get('brand');
+      const pModel = params.get('model');
+      const pYear = parseInt(params.get('year'));
+      
+      if (pYear) targetYear = pYear;
+
+      if (pBrand) {
+        const brands = Object.keys(database);
+        const foundBrand = brands.find(b => b.toLowerCase() === pBrand.toLowerCase());
+        if (foundBrand) {
+          brandSelect.value = foundBrand;
+          brandSelect.dispatchEvent(new Event('change'));
+
+          if (pModel) {
+            const models = Object.keys(database[foundBrand]);
+            // Ищем модель по совпадению первого слова (например, "Lada Vesta" -> "Vesta")
+            const searchPart = pModel.split(' ')[1] || pModel; 
+            const foundModel = models.find(m => m.toLowerCase().includes(searchPart.toLowerCase()));
+            if (foundModel) {
+              modelSelect.value = foundModel;
+              modelSelect.dispatchEvent(new Event('change'));
+            }
+          }
+        }
+      }
+    }
+
+    // Запускаем загрузку
+    loadCSV();
+  </script>
+</body>
+</html>
