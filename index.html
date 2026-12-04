@@ -7,38 +7,47 @@
   <style>
     body { font-family: -apple-system, sans-serif; background: #0b0c0e; color: #fff; margin: 0; padding: 20px; }
     .container { max-width: 600px; margin: 0 auto; }
-    select, input { width: 100%; padding: 12px; margin-bottom: 10px; background: #1a1c20; border: 1px solid #333; color: white; border-radius: 8px; font-size: 16px; }
-    .work-item { background: #1a1c20; padding: 15px; margin-bottom: 8px; border-radius: 8px; display: flex; justify-content: space-between; border: 1px solid #333; }
-    .price { color: #7fb3ff; font-weight: bold; white-space: nowrap; margin-left: 10px; }
-    .warning { background: rgba(255,100,100,0.2); border: 1px solid #f87171; color: #f87171; padding: 10px; border-radius: 8px; margin-bottom: 15px; }
+    label { display: block; margin-bottom: 5px; color: #8a8f99; font-size: 14px; }
+    select, input { width: 100%; padding: 12px; margin-bottom: 15px; background: #1a1c20; border: 1px solid #333; color: white; border-radius: 8px; font-size: 16px; outline: none; }
+    select:focus, input:focus { border-color: #7fb3ff; }
+    .work-item { background: #1a1c20; padding: 15px; margin-bottom: 8px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #333; }
+    .work-name { font-size: 15px; font-weight: 500; padding-right: 10px; }
+    .price { color: #7fb3ff; font-weight: bold; white-space: nowrap; }
+    .warning { background: rgba(255,100,100,0.1); border: 1px solid #f87171; color: #f87171; padding: 12px; border-radius: 8px; margin-bottom: 15px; font-size: 14px; }
     .loading { text-align: center; padding: 50px; color: #888; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .back-btn { background: #1a1c20; color: #7fb3ff; border: 1px solid #333; padding: 8px 12px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h2>Прайс по ремонту</h2>
+    <div class="header">
+      <h2 style="margin:0;">Прайс по ремонту</h2>
+      <a href="./" class="back-btn">← В приложение</a>
+    </div>
     
-    <label>Марка</label>
+    <label>Марка автомобиля</label>
     <select id="brand-select"><option value="">Загрузка...</option></select>
 
-    <label>Модель</label>
-    <select id="model-select" disabled><option value="">Сначала марка</option></select>
+    <label>Модель и год выпуска</label>
+    <select id="model-select" disabled><option value="">Сначала выберите марку</option></select>
 
     <div id="year-warning"></div>
-
     <div id="works-list"></div>
   </div>
 
   <script>
     let database = {};
+    let targetYear = null; // Год из ссылки (если приложение передало)
     
     // ==== ЧТЕНИЕ CSV ====
     async function loadCSV() {
       try {
-        // ВАЖНО: Имя файла должно точно совпадать (с пробелами и цифрой 1)
+        // ВАЖНО: Имя файла должно точно совпадать
         const response = await fetch('прайс с ценами на ремонт 1.csv');
-        const text = await response.text();
+        if (!response.ok) throw new Error("Файл не найден");
         
+        const text = await response.text();
         const lines = text.split(/\r?\n/);
         
         // Пропускаем заголовок (первую строку)
@@ -46,7 +55,7 @@
           const line = lines[i].trim();
           if (!line) continue;
 
-          // Разделяем по точке с запятой (учитываем, что в тексте могут быть кавычки)
+          // Разделяем по точке с запятой
           const parts = line.split(';');
           if (parts.length < 5) continue;
 
@@ -57,42 +66,42 @@
 
           if (!marka || !modelRaw || !work || !price) continue;
 
-          // Извлекаем года: A3 (8L1) (1996-2003) -> 1996-2003
-                    // Извлекаем года: ищем 4 цифры, потом дефис (или нет), потом еще 4 цифры
+          // Ищем года в названии модели: (1996-2003) или (2010>)
           let yearFrom = 0, yearTo = 0;
-          const yearMatch = modelRaw.match(/(\d{4})[-](\d{4})/); // ищем строго формат 1996-2003
+          const yearMatch = modelRaw.match(/(\d{4})\s*[-]\s*(\d{4})/); 
           if (yearMatch) {
             yearFrom = parseInt(yearMatch[1]);
             yearTo = parseInt(yearMatch[2]);
           } else {
-             // Если годы не в формате 1996-2003, а просто (2010>), берем 2010 и текущий год
              const singleYearMatch = modelRaw.match(/(\d{4})/);
              if (singleYearMatch) {
                  yearFrom = parseInt(singleYearMatch[1]);
                  yearTo = new Date().getFullYear();
              } else {
-                 yearFrom = 2000; // если вообще нет цифр, ставим дефолт
+                 yearFrom = 2000; 
                  yearTo = 2016;
              }
           }
 
-          // Очищаем название модели от технических скобок, чтобы было красиво (A3 8L1 1996-2003)
-          const modelName = modelRaw.replace(/[\[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
+          // Очищаем имя модели от технических скобок, чтобы получить "A3" или "Rio"
+          let modelBaseName = modelRaw.replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').trim();
+          if (!modelBaseName) modelBaseName = modelRaw;
 
-          const modelName = modelRaw.replace(/\(.*?\)/g, '').trim(); // очищаем модель от скобок
+          // Создаем красивое имя с годами: "A3 (1996-2003)"
+          const displayName = `${modelBaseName} (${yearFrom}-${yearTo})`;
 
           if (!database[marka]) database[marka] = {};
-          if (!database[marka][modelName]) {
-            database[marka][modelName] = { years: `${yearFrom}-${yearTo}`, works: [] };
+          if (!database[marka][displayName]) {
+            database[marka][displayName] = { years: `${yearFrom}-${yearTo}`, works: [] };
           }
 
-          database[marka][modelName].works.push({ name: work, price: price });
+          database[marka][displayName].works.push({ name: work, price: price });
         }
 
         renderBrands();
-        applyUrlParams(); // если в ссылке были параметры
+        applyUrlParams();
       } catch (e) {
-        document.getElementById('works-list').innerHTML = `<div class="loading">❌ Ошибка: Не удалось прочитать CSV-файл. Убедитесь, что он лежит в той же папке и называется «прайс с ценами на ремонт 1.csv».</div>`;
+        document.getElementById('works-list').innerHTML = `<div class="loading">❌ Ошибка: Не удалось прочитать CSV-файл. Убедитесь, что он лежит в той же папке.</div>`;
         console.error(e);
       }
     }
@@ -124,9 +133,6 @@
       modelSelect.addEventListener('change', renderWorks);
     }
 
-    // Год из ссылки (если приложение передало)
-    let targetYear = null;
-
     function renderWorks() {
       const brand = brandSelect.value;
       const model = modelSelect.value;
@@ -142,12 +148,12 @@
 
       let html = '';
       data.works.forEach(w => {
-        html += `<div class="work-item"><span>${w.name}</span><span class="price">${w.price} ₽</span></div>`;
+        html += `<div class="work-item"><span class="work-name">${w.name}</span><span class="price">${w.price} ₽</span></div>`;
       });
       worksList.innerHTML = html || '<div class="loading">Работ не найдено</div>';
     }
 
-    // ==== ПАРАМЕТРЫ ИЗ ССЫЛКИ ====
+    // ==== АВТОМАТИЧЕСКИЙ ВЫБОР ИЗ ССЫЛКИ ====
     function applyUrlParams() {
       const params = new URLSearchParams(window.location.search);
       const pBrand = params.get('brand');
@@ -159,15 +165,36 @@
       if (pBrand) {
         const brands = Object.keys(database);
         const foundBrand = brands.find(b => b.toLowerCase() === pBrand.toLowerCase());
+        
         if (foundBrand) {
           brandSelect.value = foundBrand;
           brandSelect.dispatchEvent(new Event('change'));
 
           if (pModel) {
             const models = Object.keys(database[foundBrand]);
-            // Ищем модель по совпадению первого слова (например, "Lada Vesta" -> "Vesta")
-            const searchPart = pModel.split(' ')[1] || pModel; 
-            const foundModel = models.find(m => m.toLowerCase().includes(searchPart.toLowerCase()));
+            const searchPart = pModel.split(' ')[0].toLowerCase(); // Берем первое слово (напр. "Rio")
+            
+            let foundModel = null;
+            
+            // 1. Пытаемся найти точное совпадение с учетом года (например "Rio (2005-2010)")
+            if (targetYear) {
+              foundModel = models.find(m => {
+                if (!m.toLowerCase().includes(searchPart)) return false;
+                const match = m.match(/\((\d{4})-(\d{4})\)/);
+                if (match) {
+                  const from = parseInt(match[1]);
+                  const to = parseInt(match[2]);
+                  return targetYear >= from && targetYear <= to;
+                }
+                return false;
+              });
+            }
+
+            // 2. Если по году не нашли, берем первую попавшуюся с таким названием
+            if (!foundModel) {
+              foundModel = models.find(m => m.toLowerCase().includes(searchPart));
+            }
+
             if (foundModel) {
               modelSelect.value = foundModel;
               modelSelect.dispatchEvent(new Event('change'));
