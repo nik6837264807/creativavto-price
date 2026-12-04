@@ -58,12 +58,26 @@
           if (!marka || !modelRaw || !work || !price) continue;
 
           // Извлекаем года: A3 (8L1) (1996-2003) -> 1996-2003
-          let yearFrom = 2000, yearTo = 2016; // дефолт, если не найдем
-          const yearMatch = modelRaw.match(/(\d{4})[-]?(\d{4})?/);
+                    // Извлекаем года: ищем 4 цифры, потом дефис (или нет), потом еще 4 цифры
+          let yearFrom = 0, yearTo = 0;
+          const yearMatch = modelRaw.match(/(\d{4})[-](\d{4})/); // ищем строго формат 1996-2003
           if (yearMatch) {
             yearFrom = parseInt(yearMatch[1]);
-            yearTo = yearMatch[2] ? parseInt(yearMatch[2]) : new Date().getFullYear();
+            yearTo = parseInt(yearMatch[2]);
+          } else {
+             // Если годы не в формате 1996-2003, а просто (2010>), берем 2010 и текущий год
+             const singleYearMatch = modelRaw.match(/(\d{4})/);
+             if (singleYearMatch) {
+                 yearFrom = parseInt(singleYearMatch[1]);
+                 yearTo = new Date().getFullYear();
+             } else {
+                 yearFrom = 2000; // если вообще нет цифр, ставим дефолт
+                 yearTo = 2016;
+             }
           }
+
+          // Очищаем название модели от технических скобок, чтобы было красиво (A3 8L1 1996-2003)
+          const modelName = modelRaw.replace(/[\[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
 
           const modelName = modelRaw.replace(/\(.*?\)/g, '').trim(); // очищаем модель от скобок
 
