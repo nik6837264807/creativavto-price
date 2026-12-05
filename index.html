@@ -260,12 +260,16 @@
           brandSelect.value = foundBrand;
           brandSelect.dispatchEvent(new Event('change'));
 
-          if (pModel) {
+                    if (pModel) {
             const models = Object.keys(database[foundBrand]);
-            const searchPart = pModel.split(' ')[0].toLowerCase(); 
+            // Убираем первое слово (марку) из названия модели. 
+            // "CHEVROLET Cruze" -> "Cruze"
+            const modelParts = pModel.trim().split(' ');
+            const searchPart = (modelParts.length > 1 ? modelParts.slice(1).join(' ') : modelParts[0]).toLowerCase();
             
             let foundModel = null;
             
+            // 1. Пытаемся найти точное совпадение с учетом года (например "Cruze (2009-2016)")
             if (targetYear) {
               foundModel = models.find(m => {
                 if (!m.toLowerCase().includes(searchPart)) return false;
