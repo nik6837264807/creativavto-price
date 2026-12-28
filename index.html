@@ -117,13 +117,16 @@
       </a>
     </div>
 
-    <!-- Фильтры -->
+        <!-- Фильтры -->
     <div class="card">
       <label>Марка автомобиля</label>
       <select id="brand-select"><option value="">Загрузка...</option></select>
 
       <label>Модель и год выпуска</label>
       <select id="model-select" disabled><option value="">Сначала выберите марку</option></select>
+
+      <label style="margin-top:16px;">Поиск по названию работ</label>
+      <input id="search-input" type="text" placeholder="Напр. замена масла, колодки..." style="width:100%;padding:16px;background:#1a1c20;border:1px solid var(--glass-border);color:var(--text);border-radius:14px;font-size:16px;outline:none;" />
     </div>
 
     <div id="year-warning"></div>
@@ -135,8 +138,72 @@
   </div>
 
   <script>
-    let database = {};
+        let database = {};
     let targetYear = null;
+
+    // ===== Транслит рус↔англ + алиасы брендов =====
+    const RU_TO_EN = {
+      'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y',
+      'к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f',
+      'х':'h','ц':'ts','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'
+    };
+    const EN_TO_RU = (() => {
+      const m = {};
+      for (const [k, v] of Object.entries(RU_TO_EN)) if (v && !m[v]) m[v] = k;
+      return m;
+    })();
+
+    const BRAND_ALIASES = {
+      'тойота':'toyota','тайота':'toyota','тоета':'toyota',
+      'шевроле':'chevrolet','шеви':'chevrolet',
+      'рено':'renault',
+      'киа':'kia','кия':'kia',
+      'хендай':'hyundai','хёндай':'hyundai','хундай':'hyundai',
+      'фольксваген':'volkswagen','фольцваген':'volkswagen','фольц':'volkswagen',
+      'мерседес':'mercedes','мерс':'mercedes',
+      'бмв':'bmw','ауди':'audi',
+      'ниссан':'nissan','нисан':'nissan',
+      'мицубиси':'mitsubishi','митсубиси':'mitsubishi',
+      'мазда':'mazda','субару':'subaru','хонда':'honda','форд':'ford',
+      'опель':'opel','пежо':'peugeot','ситроен':'citroen','шкода':'skoda',
+      'лада':'lada','ваз':'lada','жигули':'lada','газ':'gaz','уаз':'uaz',
+      'черри':'chery','чери':'chery','хавал':'haval','гили':'geely','джили':'geely',
+      'эксид':'exeed','экзид':'exeed','омода':'omoda','танк':'tank','москвич':'moskvich',
+      'дэу':'daewoo','деу':'daewoo','инфинити':'infiniti','лексус':'lexus','джип':'jeep',
+      'сузуки':'suzuki','вольво':'volvo','порше':'porsche','тесла':'tesla'
+    };
+
+    function ruToEn(s) {
+      return String(s || '').toLowerCase().split('').map(ch => RU_TO_EN[ch] ?? ch).join('');
+    }
+    function enToRu(s) {
+      const low = String(s || '').toLowerCase();
+      let i = 0, out = '';
+      while (i < low.length) {
+        let matched = false;
+        for (let len = 4; len >= 1; len--) {
+          if (i + len <= low.length) {
+            const sub = low.substring(i, i + len);
+            if (EN_TO_RU[sub]) { out += EN_TO_RU[sub]; i += len; matched = true; break; }
+          }
+        }
+        if (!matched) { out += low[i]; i++; }
+      }
+      return out;
+    }
+    function translitMatches(haystack, query) {
+      const h = String(haystack || '').toLowerCase();
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) return true;
+      if (h.includes(q)) return true;
+      const qEn = ruToEn(q);
+      if (qEn !== q && h.includes(qEn)) return true;
+      const qRu = enToRu(q);
+      if (qRu !== q && h.includes(qRu)) return true;
+      const qAlias = BRAND_ALIASES[q];
+      if (qAlias && h.includes(qAlias)) return true;
+      return false;
+    }
     
     async function loadCSV() {
       try {
@@ -220,13 +287,18 @@
         }
       });
 
-      modelSelect.addEventListener('change', renderWorks);
+            modelSelect.addEventListener('change', renderWorks);
+      const searchInput = document.getElementById('search-input');
+      if (searchInput) searchInput.addEventListener('input', renderWorks);
     }
 
-    function renderWorks() {
+        function renderWorks() {
       const brand = brandSelect.value;
       const model = modelSelect.value;
-      if (!brand || !model) return;
+      if (!brand || !model) {
+        worksList.innerHTML = '';
+        return;
+      }
 
       const data = database[brand][model];
       const [from, to] = data.years.split('-').map(Number);
@@ -236,9 +308,13 @@
         yearWarning.innerHTML = `<div class="warning">⚠️ Внимание! Ваш автомобиль (${targetYear} г.в.) может иметь конструктивные отличия. Этот прайс-лист актуален для моделей ${data.years} годов выпуска.</div>`;
       }
 
+      const q = (document.getElementById('search-input')?.value || '').trim();
+      const works = q
+        ? data.works.filter(w => translitMatches(w.name, q))
+        : data.works;
+
       let html = '';
-      data.works.forEach((w, index) => {
-        // Добавляем небольшую задержку для анимации появления
+      works.forEach((w, index) => {
         html += `<div class="work-item" style="animation-delay: ${Math.min(index * 0.02, 0.3)}s"><span class="work-name">${w.name}</span><span class="price">${w.price} ₽</span></div>`;
       });
       worksList.innerHTML = html || '<div class="loading">Работ не найдено</div>';
