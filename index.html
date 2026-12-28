@@ -86,8 +86,69 @@
     .work-name { font-size: 15px; font-weight: 500; padding-right: 12px; color: var(--text-soft); line-height: 1.4; }
     .price { color: var(--accent); font-size: 16px; font-weight: 800; white-space: nowrap; }
     
-    .loading { text-align: center; padding: 40px; color: var(--muted); font-size: 15px; }
+        .loading { text-align: center; padding: 40px; color: var(--muted); font-size: 15px; }
     footer { text-align: center; padding: 20px; font-size: 12px; color: var(--muted); margin-top: 20px; }
+
+    .suggest {
+      background: #1a1c20;
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      margin-top: -8px;
+      margin-bottom: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+    .suggest-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 14px;
+      color: var(--text-soft);
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:active { background: rgba(127,179,255,0.12); color: var(--accent); }
+    .hidden { display: none !important; }
+
+    .work-item {
+      background: var(--glass);
+      padding: 16px;
+      margin-bottom: 10px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--glass-border);
+      animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .work-item.selected {
+      border-color: rgba(74,222,128,0.5);
+      background: rgba(74,222,128,0.08);
+    }
+    .work-name { font-size: 15px; font-weight: 500; padding-right: 12px; color: var(--text-soft); line-height: 1.4; }
+    .work-right { display: flex; align-items: center; gap: 10px; }
+    .price { color: var(--accent); font-size: 16px; font-weight: 800; white-space: nowrap; }
+    .add-btn {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(180deg, #3b7fdc 0%, #2c63b8 100%);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(59,127,220,0.35);
+      transition: transform 0.12s;
+    }
+    .add-btn:active { transform: scale(0.92); }
+    .add-btn.added {
+      background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
+      box-shadow: 0 4px 12px rgba(74,222,128,0.35);
+    }
   </style>
 </head>
 <body>
@@ -117,16 +178,24 @@
       </a>
     </div>
 
-        <!-- Фильтры -->
+            <!-- Фильтры -->
     <div class="card">
       <label>Марка автомобиля</label>
-      <select id="brand-select"><option value="">Загрузка...</option></select>
+      <input id="brand-input" type="text" placeholder="Напр. Toyota / Тойота" autocomplete="off" style="width:100%;padding:16px;background:#1a1c20;border:1px solid var(--glass-border);color:var(--text);border-radius:14px;font-size:16px;outline:none;margin-bottom:16px;" />
+      <div id="brand-suggest" class="suggest hidden"></div>
 
       <label>Модель и год выпуска</label>
-      <select id="model-select" disabled><option value="">Сначала выберите марку</option></select>
+      <input id="model-input" type="text" placeholder="Напр. Camry / Камри" autocomplete="off" style="width:100%;padding:16px;background:#1a1c20;border:1px solid var(--glass-border);color:var(--text);border-radius:14px;font-size:16px;outline:none;margin-bottom:16px;" />
+      <div id="model-suggest" class="suggest hidden"></div>
 
-      <label style="margin-top:16px;">Поиск по названию работ</label>
+      <label>Поиск по названию работ</label>
       <input id="search-input" type="text" placeholder="Напр. замена масла, колодки..." style="width:100%;padding:16px;background:#1a1c20;border:1px solid var(--glass-border);color:var(--text);border-radius:14px;font-size:16px;outline:none;" />
+    </div>
+
+    <!-- Общая сумма выбранных работ -->
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:16px;">
+      <div style="font-weight:700;color:var(--text-soft);">Выбрано работ: <span id="selected-count">0</span></div>
+      <div style="font-size:20px;font-weight:800;color:var(--accent);">Итого: <span id="selected-total">0</span> ₽</div>
     </div>
 
     <div id="year-warning"></div>
@@ -264,60 +333,146 @@
       }
     }
 
-    const brandSelect = document.getElementById('brand-select');
-    const modelSelect = document.getElementById('model-select');
+        const brandInput = document.getElementById('brand-input');
+    const modelInput = document.getElementById('model-input');
+    const brandSuggest = document.getElementById('brand-suggest');
+    const modelSuggest = document.getElementById('model-suggest');
+    const searchInput = document.getElementById('search-input');
     const worksList = document.getElementById('works-list');
     const yearWarning = document.getElementById('year-warning');
+    const selectedCountEl = document.getElementById('selected-count');
+    const selectedTotalEl = document.getElementById('selected-total');
 
-    function renderBrands() {
-      const brands = Object.keys(database).sort();
-      brandSelect.innerHTML = '<option value="">Выберите марку...</option>';
-      brands.forEach(b => brandSelect.innerHTML += `<option value="${b}">${b}</option>`);
-      
-      brandSelect.addEventListener('change', () => {
-        const brand = brandSelect.value;
-        modelSelect.innerHTML = '<option value="">Выберите модель...</option>';
-        modelSelect.disabled = !brand;
-        worksList.innerHTML = '';
-        yearWarning.innerHTML = '';
-        
-        if (brand) {
-          const models = Object.keys(database[brand]).sort();
-          models.forEach(m => modelSelect.innerHTML += `<option value="${m}">${m}</option>`);
-        }
-      });
+    // Выбранные работы: key = `${brand}|${model}|${name}|${price}`
+    let selectedWorks = new Map();
 
-            modelSelect.addEventListener('change', renderWorks);
-      const searchInput = document.getElementById('search-input');
-      if (searchInput) searchInput.addEventListener('input', renderWorks);
+    function updateSelectedUi() {
+      const count = selectedWorks.size;
+      let total = 0;
+      for (const w of selectedWorks.values()) {
+        const p = parseFloat(String(w.price).replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+        total += p;
+      }
+      if (selectedCountEl) selectedCountEl.textContent = String(count);
+      if (selectedTotalEl) selectedTotalEl.textContent = String(Math.round(total));
     }
 
-        function renderWorks() {
-      const brand = brandSelect.value;
-      const model = modelSelect.value;
-      if (!brand || !model) {
+    function workKey(brand, model, w) {
+      return `${brand}|${model}|${w.name}|${w.price}`;
+    }
+
+    function findBrandsByQuery(q) {
+      const all = Object.keys(database).sort();
+      if (!q || !q.trim()) return all;
+      return all.filter(b => translitMatches(b, q));
+    }
+
+    function findModelsByQuery(brand, q) {
+      if (!brand || !database[brand]) return [];
+      const all = Object.keys(database[brand]).sort();
+      if (!q || !q.trim()) return all;
+      return all.filter(m => translitMatches(m, q));
+    }
+
+    function renderBrandSuggest() {
+      const q = brandInput.value.trim();
+      const list = findBrandsByQuery(q);
+      if (!q || list.length <= 1) {
+        brandSuggest.classList.add('hidden');
+        brandSuggest.innerHTML = '';
+        return;
+      }
+      brandSuggest.innerHTML = list.slice(0, 20).map(b =>
+        `<div class="suggest-item" data-brand="${b.replace(/"/g, '&quot;')}">${b}</div>`
+      ).join('');
+      brandSuggest.classList.remove('hidden');
+      brandSuggest.querySelectorAll('.suggest-item').forEach(el => {
+        el.addEventListener('click', () => {
+          brandInput.value = el.getAttribute('data-brand');
+          brandSuggest.classList.add('hidden');
+          modelInput.value = '';
+          renderModelSuggest();
+          renderWorks();
+        });
+      });
+    }
+
+    function renderModelSuggest() {
+      const brand = brandInput.value.trim();
+      const q = modelInput.value.trim();
+      if (!brand || !database[brand]) {
+        modelSuggest.classList.add('hidden');
+        modelSuggest.innerHTML = '';
+        return;
+      }
+      const list = findModelsByQuery(brand, q);
+      if (!q || list.length <= 1) {
+        modelSuggest.classList.add('hidden');
+        modelSuggest.innerHTML = '';
+        return;
+      }
+      modelSuggest.innerHTML = list.slice(0, 20).map(m =>
+        `<div class="suggest-item" data-model="${m.replace(/"/g, '&quot;')}">${m}</div>`
+      ).join('');
+      modelSuggest.classList.remove('hidden');
+      modelSuggest.querySelectorAll('.suggest-item').forEach(el => {
+        el.addEventListener('click', () => {
+          modelInput.value = el.getAttribute('data-model');
+          modelSuggest.classList.add('hidden');
+          renderWorks();
+        });
+      });
+    }
+
+    function renderWorks() {
+      const brand = brandInput.value.trim();
+      const model = modelInput.value.trim();
+      if (!brand || !model || !database[brand] || !database[brand][model]) {
         worksList.innerHTML = '';
+        yearWarning.innerHTML = '';
         return;
       }
 
       const data = database[brand][model];
       const [from, to] = data.years.split('-').map(Number);
-      
+
       yearWarning.innerHTML = '';
       if (targetYear && (targetYear < from || targetYear > to)) {
         yearWarning.innerHTML = `<div class="warning">⚠️ Внимание! Ваш автомобиль (${targetYear} г.в.) может иметь конструктивные отличия. Этот прайс-лист актуален для моделей ${data.years} годов выпуска.</div>`;
       }
 
-      const q = (document.getElementById('search-input')?.value || '').trim();
-      const works = q
-        ? data.works.filter(w => translitMatches(w.name, q))
-        : data.works;
+      const q = searchInput.value.trim();
+      const works = q ? data.works.filter(w => translitMatches(w.name, q)) : data.works;
 
       let html = '';
       works.forEach((w, index) => {
-        html += `<div class="work-item" style="animation-delay: ${Math.min(index * 0.02, 0.3)}s"><span class="work-name">${w.name}</span><span class="price">${w.price} ₽</span></div>`;
+        const key = workKey(brand, model, w);
+        const added = selectedWorks.has(key);
+        html += `<div class="work-item ${added ? 'selected' : ''}" style="animation-delay: ${Math.min(index * 0.02, 0.3)}s">
+          <span class="work-name">${w.name}</span>
+          <div class="work-right">
+            <span class="price">${w.price} ₽</span>
+            <button class="add-btn ${added ? 'added' : ''}" data-key="${key.replace(/"/g, '&quot;')}" title="${added ? 'Убрать' : 'Добавить'}">${added ? '✓' : '+'}</button>
+          </div>
+        </div>`;
       });
       worksList.innerHTML = html || '<div class="loading">Работ не найдено</div>';
+
+      worksList.querySelectorAll('.add-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const key = btn.getAttribute('data-key');
+          const w = works.find(x => workKey(brand, model, x) === key);
+          if (!w) return;
+          if (selectedWorks.has(key)) {
+            selectedWorks.delete(key);
+          } else {
+            selectedWorks.set(key, { brand, model, name: w.name, price: w.price });
+          }
+          updateSelectedUi();
+          renderWorks();
+        });
+      });
     }
 
     function applyUrlParams() {
@@ -325,30 +480,22 @@
       const pBrand = params.get('brand');
       const pModel = params.get('model');
       const pYear = parseInt(params.get('year'));
-      
+
       if (pYear) targetYear = pYear;
 
       if (pBrand) {
         const brands = Object.keys(database);
-        const foundBrand = brands.find(b => b.toLowerCase() === pBrand.toLowerCase());
-        
+        const foundBrand = brands.find(b => translitMatches(b, pBrand));
         if (foundBrand) {
-          brandSelect.value = foundBrand;
-          brandSelect.dispatchEvent(new Event('change'));
-
-                    if (pModel) {
+          brandInput.value = foundBrand;
+          if (pModel) {
             const models = Object.keys(database[foundBrand]);
-            // Убираем первое слово (марку) из названия модели. 
-            // "CHEVROLET Cruze" -> "Cruze"
             const modelParts = pModel.trim().split(' ');
             const searchPart = (modelParts.length > 1 ? modelParts.slice(1).join(' ') : modelParts[0]).toLowerCase();
-            
             let foundModel = null;
-            
-            // 1. Пытаемся найти точное совпадение с учетом года (например "Cruze (2009-2016)")
             if (targetYear) {
               foundModel = models.find(m => {
-                if (!m.toLowerCase().includes(searchPart)) return false;
+                if (!translitMatches(m, searchPart)) return false;
                 const match = m.match(/\((\d{4})-(\d{4})\)/);
                 if (match) {
                   const from = parseInt(match[1]);
@@ -358,19 +505,57 @@
                 return false;
               });
             }
-
             if (!foundModel) {
-              foundModel = models.find(m => m.toLowerCase().includes(searchPart));
+              foundModel = models.find(m => translitMatches(m, searchPart));
             }
-
             if (foundModel) {
-              modelSelect.value = foundModel;
-              modelSelect.dispatchEvent(new Event('change'));
+              modelInput.value = foundModel;
             }
           }
+          renderWorks();
         }
       }
     }
+
+    function initPrice() {
+      renderBrands(); // больше не нужен, но оставим для совместимости — просто пустая
+    }
+
+    // Совместимость: если где-то вызывается renderBrands
+    function renderBrands() {
+      brandInput.addEventListener('input', () => {
+        renderBrandSuggest();
+        modelInput.value = '';
+        renderModelSuggest();
+        renderWorks();
+      });
+      brandInput.addEventListener('blur', () => {
+        setTimeout(() => brandSuggest.classList.add('hidden'), 200);
+      });
+      brandInput.addEventListener('focus', renderBrandSuggest);
+
+      modelInput.addEventListener('input', () => {
+        renderModelSuggest();
+        renderWorks();
+      });
+      modelInput.addEventListener('blur', () => {
+        setTimeout(() => modelSuggest.classList.add('hidden'), 200);
+      });
+      modelInput.addEventListener('focus', renderModelSuggest);
+
+      searchInput.addEventListener('input', renderWorks);
+    }
+
+    // Сброс выбранных работ при уходе со страницы
+    window.addEventListener('beforeunload', () => {
+      selectedWorks.clear();
+    });
+
+    // При загрузке — применить URL-параметры
+    (function init() {
+      // renderBrands() вызывается после loadCSV внутри loadCSV()
+      // Но мы переопределили renderBrands — он не рендерит <select>, а вешает обработчики.
+    })();
 
     loadCSV();
   </script>
