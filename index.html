@@ -260,7 +260,7 @@
       }
       return out;
     }
-    function translitMatches(haystack, query) {
+        function translitMatches(haystack, query) {
       const h = String(haystack || '').toLowerCase();
       const q = String(query || '').trim().toLowerCase();
       if (!q) return true;
@@ -272,6 +272,20 @@
       const qAlias = BRAND_ALIASES[q];
       if (qAlias && h.includes(qAlias)) return true;
       return false;
+    }
+
+    // Парсит годы из строки модели: "2015-2025", "2016>", "<2016", "(2016)"
+    function parseModelYears(modelRaw) {
+      const s = String(modelRaw || '');
+      const range = s.match(/(\d{4})\s*[-–]\s*(\d{4})/);
+      if (range) return { from: parseInt(range[1]), to: parseInt(range[2]) };
+      const fromOnly = s.match(/\(?(\d{4})\s*>/);
+      if (fromOnly) return { from: parseInt(fromOnly[1]), to: 9999 };
+      const toOnly = s.match(/<\s*(\d{4})\)?/);
+      if (toOnly) return { from: 1900, to: parseInt(toOnly[1]) };
+      const single = s.match(/\((\d{4})\)/);
+      if (single) return { from: parseInt(single[1]), to: parseInt(single[1]) };
+      return null;
     }
     
     async function loadCSV() {
@@ -488,30 +502,31 @@
         const foundBrand = brands.find(b => translitMatches(b, pBrand));
         if (foundBrand) {
           brandInput.value = foundBrand;
-          if (pModel) {
-            const models = Object.keys(database[foundBrand]);
-            const modelParts = pModel.trim().split(' ');
-            const searchPart = (modelParts.length > 1 ? modelParts.slice(1).join(' ') : modelParts[0]).toLowerCase();
-            let foundModel = null;
-            if (targetYear) {
-              foundModel = models.find(m => {
-                if (!translitMatches(m, searchPart)) return false;
-                const match = m.match(/\((\d{4})-(\d{4})\)/);
-                if (match) {
-                  const from = parseInt(match[1]);
-                  const to = parseInt(match[2]);
-                  return targetYear >= from && targetYear <= to;
-                }
-                return false;
-              });
+                      if (pModel) {
+              const models = Object.keys(database[foundBrand]);
+              const modelParts = pModel.trim().split(' ');
+              const searchPart = (modelParts.length > 1 ? modelParts.slice(1).join(' ') : modelParts[0]).toLowerCase();
+
+              let foundModel = null;
+
+              // 1. Ищем модель по названию + году (все форматы: 2015-2025, 2016>, <2016, (2016))
+              if (targetYear) {
+                const candidates = models.filter(m => translitMatches(m, searchPart));
+                // Сначала — те, у кого год попадает в диапазон
+                foundModel = candidates.find(m => {
+                  const y = parseModelYears(m);
+                  return y && targetYear >= y.from && targetYear <= y.to;
+                });
+                // Если нет — берём первую по названию
+                if (!foundModel && candidates.length > 0) foundModel = candidates[0];
+              } else {
+                foundModel = models.find(m => translitMatches(m, searchPart));
+              }
+
+              if (foundModel) {
+                modelInput.value = foundModel;
+              }
             }
-            if (!foundModel) {
-              foundModel = models.find(m => translitMatches(m, searchPart));
-            }
-            if (foundModel) {
-              modelInput.value = foundModel;
-            }
-          }
           renderWorks();
         }
       }
